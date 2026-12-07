@@ -65,6 +65,31 @@ To bring over the data of the old ShopKeeper program: Bar > Products > **Import 
 `shop.db` (it sits next to `ShopKeeper.exe`; use ShopKeeper 1.3 or newer). It works once, on an empty bar,
 and makes a copy of `club.db` first.
 
+## Launcher mode (client as the Windows shell)
+
+Optional. The client can run **instead of the Windows desktop** (no taskbar, no desktop icons) on the player's Windows
+account. While a PC is open, players then see the Windows wallpaper with one icon per program you allow.
+
+**Turn it on or off:** the toolbar button "Turn launcher on" / "Turn launcher off" in the admin panel (one button, it
+shows what pressing it will do). It is off until you press it, so updating does nothing by itself.
+1. First update the clients ("Update client") so they have this feature, then press the button.
+2. Every PC that is locked and idle sets its own `Shell` value (current Windows user only: `HKCU\Software\Microsoft\Windows NT\CurrentVersion\Winlogon`)
+   and **restarts once**. A PC in a session waits until it is locked again; a PC that is off or offline switches when
+   it next connects. The admin account and every other Windows user keep the normal desktop.
+3. Turning it off removes that value and restarts the PCs the same way.
+4. A switch is never repeated within 10 minutes (`%ProgramData%\ClubControl\shell-switch.txt`), so a failing
+   registry write cannot cause a restart loop. Details are in `client-log.txt`.
+
+**Choosing the icons (per PC):** lock the PC, press **Ctrl+Shift+F12**, type the staff password. The launcher then shows
+**Manage icons** (tick what players may start, "Add program..." for anything not listed) and **Open desktop** (starts
+explorer for repairs; it is closed again at the next lock or session). Until you save once, the shortcuts that were on the
+desktop are shown. The choice is saved in `%ProgramData%\ClubControl\launcher-icons.json` and survives updates.
+
+**Before you roll it out:** try it on one spare PC first (turn it on while only that PC is connected, or start the
+client with `--shell` to see the launcher without changing the registry). Keep the player's Windows account a
+*standard* (non-admin) user - programs started from the launcher inherit the client's rights. **Do not uninstall the
+client while launcher mode is on**: turn it off first, otherwise that account has no shell.
+
 ## Building without the setup
 
 ```

@@ -616,9 +616,25 @@ public class SessionService
                 AfterSessionAction = setting.AfterSessionAction,
                 ProcessListCsv = setting.ProcessListCsv,
                 UnlockPasswordHash = setting.ClientUnlockPasswordHash,
-                AutoShutdownAfterMinutes = setting.AutoShutdownAfterMinutes
+                AutoShutdownAfterMinutes = setting.AutoShutdownAfterMinutes,
+                LauncherMode = setting.LauncherMode
             }
         };
+    }
+
+    /// <summary>
+    /// The toolbar's "Launcher on/off" button: saves the switch, then pushes it to every online PC. PCs that are offline get
+    /// it when they connect (the hub sends ApplySettings first), so none is missed. Each PC then switches itself when it is
+    /// locked and idle - see the client's ShellSwitcher.
+    /// </summary>
+    public async Task SetLauncherModeAsync(bool on)
+    {
+        var setting = await SettingsHelper.GetOrCreateAsync(_db);
+        setting.LauncherMode = on;
+        LogEvent(EventType.PowerCommand, null, null, on ? "Launcher mode turned on" : "Launcher mode turned off");
+        await _db.SaveChangesAsync();
+
+        await BroadcastSettingsAsync();
     }
 
     /// <summary>Pushes the current General settings to every online, configured PC (SPEC section 8).</summary>

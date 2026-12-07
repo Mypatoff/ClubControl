@@ -39,4 +39,11 @@ public class Setting
 
     /// <summary>What one cup (stakan) costs when sold with a bar drink. 0 until the admin sets it.</summary>
     public int BarCupPriceUzs { get; set; }
+
+    /// <summary>
+    /// "Launcher mode" (admin panel toolbar button): when on, every client PC makes itself the Windows shell for its
+    /// player account (the launcher replaces the desktop) and restarts once. Off = normal Windows desktop. Off until the
+    /// admin presses the button, so installing this version changes nothing by itself.
+    /// </summary>
+    public bool LauncherMode { get; set; }
 }

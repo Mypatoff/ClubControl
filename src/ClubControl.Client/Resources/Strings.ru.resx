@@ -49,4 +49,37 @@
   <data name="WarningCostApproaching" xml:space="preserve">
     <value>Стоимость приближается к максимуму.</value>
   </data>
+  <data name="LauncherEmpty" xml:space="preserve">
+    <value>Пока нет программ. Обратитесь к администратору.</value>
+  </data>
+  <data name="LauncherManageIcons" xml:space="preserve">
+    <value>Настроить значки</value>
+  </data>
+  <data name="LauncherOpenDesktop" xml:space="preserve">
+    <value>Открыть рабочий стол</value>
+  </data>
+  <data name="LauncherStartFailed" xml:space="preserve">
+    <value>Не удалось запустить «{0}».</value>
+  </data>
+  <data name="LauncherManageTitle" xml:space="preserve">
+    <value>Какие значки видят игроки</value>
+  </data>
+  <data name="LauncherManageHint" xml:space="preserve">
+    <value>Отметьте программы, которые игроки могут запускать. Снимите отметку, чтобы скрыть.</value>
+  </data>
+  <data name="LauncherAddProgram" xml:space="preserve">
+    <value>Добавить программу...</value>
+  </data>
+  <data name="LauncherSave" xml:space="preserve">
+    <value>Сохранить</value>
+  </data>
+  <data name="LauncherSaveFailed" xml:space="preserve">
+    <value>Не удалось сохранить список. Подробности в client-log.txt.</value>
+  </data>
+  <data name="LauncherPickFilter" xml:space="preserve">
+    <value>Программы и ярлыки (*.exe;*.lnk;*.url)|*.exe;*.lnk;*.url</value>
+  </data>
+  <data name="LauncherPickTitle" xml:space="preserve">
+    <value>Добавить программу</value>
+  </data>
 </root>

@@ -882,4 +882,20 @@ Mark it as paid?</value>
   <data name="AdminPasswordChangedNotice" xml:space="preserve">
     <value>Admin password changed.</value>
   </data>
+  <data name="ToolbarLauncherOn" xml:space="preserve">
+    <value>Turn launcher on</value>
+  </data>
+  <data name="ToolbarLauncherOff" xml:space="preserve">
+    <value>Turn launcher off</value>
+  </data>
+  <data name="LauncherConfirmOn" xml:space="preserve">
+    <value>Turn the launcher on?
+
+Every PC that is locked and idle restarts now and starts with the launcher instead of the Windows desktop. A PC in a session restarts after the session ends. PCs that are switched off or offline switch when they next connect.</value>
+  </data>
+  <data name="LauncherConfirmOff" xml:space="preserve">
+    <value>Turn the launcher off?
+
+Every PC that is locked and idle restarts now and starts with the normal Windows desktop. A PC in a session restarts after the session ends. PCs that are switched off or offline switch when they next connect.</value>
+  </data>
 </root>

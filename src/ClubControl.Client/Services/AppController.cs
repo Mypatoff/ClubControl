@@ -27,6 +27,11 @@ public class AppController
     private readonly List<LockWindow> _lockWindows = new();
     private TimerWindow? _timerWindow;
     private ToastWindow? _toastWindow;
+
+    // Only used when the client is the Windows shell (App.IsShellMode): the icon screen shown instead of the desktop.
+    private LauncherWindow? _launcherWindow;
+    private bool? _launcherStaffMode;      // what the launcher was last loaded for; null = not loaded yet
+    private Process? _desktopProcess;      // the explorer.exe staff started with "Open desktop"
     private NativeKeyboardHook? _blockingHook;
 
     private PcState _state = PcState.Locked;
@@ -136,6 +141,7 @@ public class AppController
         }
 
         UpdateAutoShutdownTimer();
+        TrySwitchShell();
     }
 
     private void EnterLocked(LockInfo? info)
@@ -144,6 +150,7 @@ public class AppController
         _lastLockInfo = info;
 
         HideTimerWindow();
+        HideLauncher();
         ShowLockWindows();
         UpdateHook();
     }
@@ -156,6 +163,7 @@ public class AppController
         HideLockWindows();
         HideTimerWindow();
         UpdateHook();
+        ShowLauncher(staff: false);
     }
 
     private void EnterSession(SessionInfo? info, bool isNewSession)
@@ -193,6 +201,7 @@ public class AppController
         CloseUnlockPrompt();
         HideLockWindows();
         UpdateHook();
+        ShowLauncher(staff: false); // before the timer window, so the timer stays on top of it
         ShowTimerWindow();
         _timerWindow!.SetManualUnlockBadgeVisible(false); // the timer window may still be up from a manual unlock
         RenderTimer();
@@ -218,11 +227,27 @@ public class AppController
 
     // ---- local countdown/elapsed between server updates ----
 
+    private int _ticksSinceShellCheck;
+
     private void OnTick()
     {
         if (_state is PcState.PrepaySession or PcState.PostpaySession)
             RenderTimer();
+
+        // A switch that had to wait (unlock prompt open, still in a session) is retried here, about every 30 s.
+        if (++_ticksSinceShellCheck >= 30)
+        {
+            _ticksSinceShellCheck = 0;
+            TrySwitchShell();
+        }
     }
+
+    /// <summary>
+    /// The admin's "Launcher on/off" button: when this PC's Shell value differs from it, fix it and restart - but only while
+    /// the PC is idle and locked (like the auto-shutdown), never in a session, at the limit or while staff type the password.
+    /// </summary>
+    private void TrySwitchShell() =>
+        ShellSwitcher.TrySwitch(_settings.LauncherMode, idleLocked: _state == PcState.Locked && _unlockWindow is null);
 
     private void RenderTimer()
     {
@@ -383,6 +408,7 @@ public class AppController
         CloseUnlockPrompt();
         HideLockWindows();
         UpdateHook();
+        ShowLauncher(staff: true); // the Repair state: icons plus "Manage icons" / "Open desktop"
         ShowTimerWindow();
         _timerWindow!.SetManualUnlockBadgeVisible(true);
         UpdateAutoShutdownTimer();
@@ -474,6 +500,102 @@ public class AppController
     {
         _timerWindow?.Close();
         _timerWindow = null;
+    }
+
+    // ---- launcher (shell mode only) ----
+
+    /// <summary>
+    /// Shows the icon screen. Called on every session update too, so it only reloads the icons when the window is new or
+    /// the staff buttons change - not every 30 s. Any staff desktop is closed first: a paying player never gets it.
+    /// </summary>
+    private void ShowLauncher(bool staff)
+    {
+        if (!App.IsShellMode)
+            return;
+
+        if (!staff && _launcherStaffMode != false)
+            CloseDesktop(); // only on the way in from "not shown" or from the Repair state, not on every update
+
+        if (_launcherWindow is null)
+        {
+            var bounds = (System.Windows.Forms.Screen.PrimaryScreen ?? System.Windows.Forms.Screen.AllScreens[0]).Bounds;
+            _launcherWindow = new LauncherWindow(bounds);
+            _launcherWindow.OpenDesktopRequested += OpenDesktop;
+            _launcherStaffMode = null;
+        }
+
+        if (_launcherStaffMode != staff)
+        {
+            _launcherWindow.Reload(staff);
+            _launcherStaffMode = staff;
+        }
+
+        if (!_launcherWindow.IsVisible)
+            _launcherWindow.Show();
+    }
+
+    private void HideLauncher()
+    {
+        if (!App.IsShellMode)
+            return;
+
+        CloseDesktop();
+        _launcherWindow?.Close();
+        _launcherWindow = null;
+        _launcherStaffMode = null;
+    }
+
+    /// <summary>Staff pressed "Open desktop": start explorer.exe and get the launcher out of its way (it lasts until the next lock or session).</summary>
+    private void OpenDesktop()
+    {
+        try
+        {
+            _desktopProcess = Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = true });
+            _launcherWindow?.Hide();
+        }
+        catch (Exception ex)
+        {
+            ClientLog.ErrorThrottled("AppController.OpenDesktop", ex);
+        }
+    }
+
+    /// <summary>
+    /// Ends the explorer.exe that staff started. When Windows really started us as the shell, any explorer.exe in this
+    /// Windows session is ours to end (nothing else should run one). With only --shell (testing on a normal PC) the
+    /// real explorer is the user's own desktop and is never killed.
+    /// </summary>
+    private void CloseDesktop()
+    {
+        if (!App.IsShellMode)
+            return;
+
+        try
+        {
+            if (_desktopProcess is { HasExited: false })
+                _desktopProcess.Kill();
+
+            if (App.IsRegistryShell)
+            {
+                var session = Process.GetCurrentProcess().SessionId;
+                foreach (var explorer in Process.GetProcessesByName("explorer"))
+                {
+                    using (explorer)
+                    {
+                        if (explorer.SessionId == session)
+                            explorer.Kill();
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            ClientLog.ErrorThrottled("AppController.CloseDesktop", ex);
+        }
+        finally
+        {
+            _desktopProcess?.Dispose();
+            _desktopProcess = null;
+        }
     }
 
     // ---- keyboard hook ----

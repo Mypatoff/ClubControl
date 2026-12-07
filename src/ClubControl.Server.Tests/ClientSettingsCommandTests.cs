@@ -24,6 +24,40 @@ public class ClientSettingsCommandTests : SessionTestBase
     }
 
     [Fact]
+    public async Task ApplySettingsCommand_SaysTheLauncherIsOffUntilTheAdminTurnsItOn()
+    {
+        using var db = NewDb();
+
+        var command = await ServiceFor(db).BuildApplySettingsCommandAsync();
+
+        Assert.Equal(false, command.Settings!.LauncherMode); // false, not "not told" (null)
+    }
+
+    [Fact]
+    public async Task SetLauncherMode_SavesTheSwitchLogsIt_AndTheNextSettingsCommandCarriesIt()
+    {
+        using (var db = NewDb())
+            await ServiceFor(db).SetLauncherModeAsync(true);
+
+        using (var readDb = NewDb())
+        {
+            Assert.True((await SettingsHelper.GetOrCreateAsync(readDb)).LauncherMode);
+            Assert.Equal(true, (await ServiceFor(readDb).BuildApplySettingsCommandAsync()).Settings!.LauncherMode);
+            Assert.Single(await readDb.EventLogEntries.Where(e => e.Message == "Launcher mode turned on").ToListAsync());
+        }
+
+        using (var db = NewDb())
+            await ServiceFor(db).SetLauncherModeAsync(false);
+
+        using (var readDb = NewDb())
+        {
+            Assert.False((await SettingsHelper.GetOrCreateAsync(readDb)).LauncherMode);
+            Assert.Equal(false, (await ServiceFor(readDb).BuildApplySettingsCommandAsync()).Settings!.LauncherMode);
+            Assert.Single(await readDb.EventLogEntries.Where(e => e.Message == "Launcher mode turned off").ToListAsync());
+        }
+    }
+
+    [Fact]
     public async Task PostpayResyncCommand_CarriesWhatTheClientNeedsToKeepTheCostGrowing()
     {
         using (var db = NewDb())

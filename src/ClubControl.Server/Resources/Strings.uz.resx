@@ -882,4 +882,20 @@ To'langan deb belgilansinmi?</value>
   <data name="AdminPasswordChangedNotice" xml:space="preserve">
     <value>Administrator paroli o'zgartirildi.</value>
   </data>
+  <data name="ToolbarLauncherOn" xml:space="preserve">
+    <value>Launcherni yoqish</value>
+  </data>
+  <data name="ToolbarLauncherOff" xml:space="preserve">
+    <value>Launcherni o'chirish</value>
+  </data>
+  <data name="LauncherConfirmOn" xml:space="preserve">
+    <value>Launcher yoqilsinmi?
+
+Bloklangan va band bo'lmagan har bir kompyuter hozir qayta ishga tushadi va Windows ish stoli o'rniga launcher bilan ochiladi. Seansdagi kompyuter seans tugagach qayta ishga tushadi. O'chiq yoki aloqasiz kompyuterlar keyingi ulanishda almashadi.</value>
+  </data>
+  <data name="LauncherConfirmOff" xml:space="preserve">
+    <value>Launcher o'chirilsinmi?
+
+Bloklangan va band bo'lmagan har bir kompyuter hozir qayta ishga tushadi va oddiy Windows ish stoli bilan ochiladi. Seansdagi kompyuter seans tugagach qayta ishga tushadi. O'chiq yoki aloqasiz kompyuterlar keyingi ulanishda almashadi.</value>
+  </data>
 </root>

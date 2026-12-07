@@ -23,6 +23,9 @@ public class DatabaseUpgradeTests : IDisposable
     // The last schema before a PC's tariff became a real foreign key (AddPcTariffForeignKey).
     private const string BeforeTariffForeignKeyMigration = "20261107163706_AddBarShifts";
 
+    // The last schema before the launcher switch (AddLauncherMode).
+    private const string BeforeLauncherModeMigration = "20261107172559_AddPcTariffForeignKey";
+
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
     private readonly string _backupDirectory = Path.Combine(Path.GetTempPath(), "clubcontrol-upgrade-" + Guid.NewGuid());
 
@@ -174,6 +177,27 @@ public class DatabaseUpgradeTests : IDisposable
             db.Tariffs.Remove(tariff);
             await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
         }
+    }
+
+    [Fact]
+    public async Task The_launcher_mode_setting_is_added_and_starts_off()
+    {
+        using (var old = NewDb())
+            await old.GetService<IMigrator>().MigrateAsync(BeforeLauncherModeMigration);
+
+        // Written by the build before the launcher: a PC, so the upgrade has real data to carry over.
+        Exec("INSERT INTO Tariffs (Name, Kind, PricePerHourUzs, MinPaymentUzs, MaxPaymentUzs) VALUES ('Standard', 0, 10000, 500, 50000)");
+        Exec("INSERT INTO Pcs (MachineGuid, Kind, IsManual, Number, Name, TariffId, Enabled, IpAddress, MacAddress, Hostname, State, IsOnline, LastHeartbeatUtc) " +
+             "VALUES ('5A65BF0C-0BB8-4129-A8BE-EE1FB00332AF', 0, 0, 1, '', 1, 1, '', '', '', 0, 0, '0001-01-01 00:00:00')");
+
+        using (var db = NewDb())
+            await DatabaseUpgrade.MigrateAsync(db, _backupDirectory);
+
+        using var upgraded = NewDb();
+        Assert.Empty(await upgraded.Database.GetPendingMigrationsAsync());
+        Assert.Equal(1, (await upgraded.Pcs.AsNoTracking().SingleAsync()).Number);
+        Assert.False((await SettingsHelper.GetOrCreateAsync(upgraded)).LauncherMode); // nothing changes until the admin presses the button
+        Assert.Single(Directory.GetFiles(_backupDirectory, "club_before-upgrade_*.db"));
     }
 
     [Fact]

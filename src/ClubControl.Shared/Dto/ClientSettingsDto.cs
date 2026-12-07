@@ -23,4 +23,11 @@ public class ClientSettingsDto
     // hasn't synced real settings yet (e.g. still searching for the server at boot) must never
     // shut itself down on a stale/default value. 0 means disabled.
     public int AutoShutdownAfterMinutes { get; set; } = 0;
+
+    /// <summary>
+    /// The admin's "Launcher mode" switch (Setting.LauncherMode): true = the client should be the Windows shell for its
+    /// account, false = normal desktop. Null (the default) means "not told" - an old server, or settings not received
+    /// yet - and the client then leaves the shell as it is. A plain bool would turn "not told" into "switch it off".
+    /// </summary>
+    public bool? LauncherMode { get; set; }
 }

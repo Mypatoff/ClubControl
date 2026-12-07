@@ -204,6 +204,7 @@ public partial class MainWindow : Window
         SetToolbarLabel(SettingsButton, "⚙", Strings.Get("ToolbarSettings"));
         SetToolbarLabel(ReportsButton, "📊", Strings.Get("ToolbarReports"));
         SetToolbarLabel(UpdateServerButton, "⬆", Strings.Get("ToolbarUpdateServer"));
+        SetToolbarLabel(LauncherButton, "🖥", Strings.Get("ToolbarLauncherOn")); // the refresh sets the real state within a second
 
         CtxStart.Header = Strings.Get("ToolbarStart");
         CtxStop.Header = Strings.Get("ToolbarStop");
@@ -252,7 +253,7 @@ public partial class MainWindow : Window
     // froze the window for part of every second), then the results are shown on the UI thread. Only raw data crosses
     // over: the texts come from Strings, which uses the UI thread's language.
     private sealed record PanelData(Dictionary<int, string> TariffNames, Dictionary<int, SessionService.ActiveSessionSnapshot> Snapshots,
-        List<Pc> Pcs, Shift? OpenShift, BarService.UnpaidSummary Unpaid, int NewestEventId, List<EventLogEntry>? Events);
+        List<Pc> Pcs, Shift? OpenShift, BarService.UnpaidSummary Unpaid, int NewestEventId, List<EventLogEntry>? Events, bool LauncherMode);
 
     private bool _refreshing;
     private bool _refreshAgain;
@@ -306,6 +307,7 @@ public partial class MainWindow : Window
             var snapshots = await scope.ServiceProvider.GetRequiredService<SessionService>().GetActiveSessionSnapshotsAsync();
             var pcs = await db.Pcs.AsNoTracking().OrderBy(p => p.Number).ToListAsync();
             var openShift = await ShiftHelper.GetOpenAsync(db);
+            var launcherMode = await db.Settings.AsNoTracking().Select(s => s.LauncherMode).FirstOrDefaultAsync();
             var unpaid = await scope.ServiceProvider.GetRequiredService<BarService>().GetUnpaidSummaryAsync();
 
             // The newest id is a one-row read; the 200 lines are fetched only when there is something new.
@@ -319,7 +321,7 @@ public partial class MainWindow : Window
                     .ToListAsync();
             }
 
-            return new PanelData(tariffNames, snapshots, pcs, openShift, unpaid, newestEventId, events);
+            return new PanelData(tariffNames, snapshots, pcs, openShift, unpaid, newestEventId, events, launcherMode);
         });
         timer.Step("database");
 
@@ -372,6 +374,7 @@ public partial class MainWindow : Window
 
         UpdateCounters(rows);
         UpdateShiftControls(data.OpenShift);
+        UpdateLauncherButton(data.LauncherMode);
 
         UnpaidChip.Visibility = data.Unpaid.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         StatUnpaidText.Text = Strings.Format("UnpaidChipFormat", data.Unpaid.Count, $"{data.Unpaid.TotalUzs:N0}");
@@ -444,6 +447,24 @@ public partial class MainWindow : Window
             ? Strings.Get("ShiftChipNone")
             : Strings.Format("ShiftChipOpen", open.OpenedUtc.ToLocalTime().ToString("dd.MM HH:mm"));
         ShiftDot.Fill = (Brush)FindResource(open is null ? "TextSecondaryBrush" : "StateRunningBrush");
+    }
+
+    /// <summary>The one launcher button: offers to turn the launcher on when it is off, and off when it is on.</summary>
+    private void UpdateLauncherButton(bool launcherOn) =>
+        SetToolbarLabel(LauncherButton, "🖥", Strings.Get(launcherOn ? "ToolbarLauncherOff" : "ToolbarLauncherOn"));
+
+    private async void OnLauncherToggle(object sender, RoutedEventArgs e)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ClubDbContext>();
+
+        var turnOn = !(await SettingsHelper.GetOrCreateAsync(db)).LauncherMode;
+        if (MessageBox.Show(Strings.Get(turnOn ? "LauncherConfirmOn" : "LauncherConfirmOff"), Strings.Get("ConfirmTitle"),
+                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            return;
+
+        await scope.ServiceProvider.GetRequiredService<SessionService>().SetLauncherModeAsync(turnOn);
+        await RefreshAsync();
     }
 
     private async void OnShiftToggle(object sender, RoutedEventArgs e)

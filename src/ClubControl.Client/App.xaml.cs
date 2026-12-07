@@ -3,6 +3,7 @@ using System.Threading;
 using System.Windows;
 using ClubControl.Client.Native;
 using ClubControl.Client.Services;
+using ClubControl.Shared;
 
 namespace ClubControl.Client;
 
@@ -14,6 +15,15 @@ public partial class App : Application
     private const string SingleInstanceMutexName = "Global\\ClubControl.Client.SingleInstance";
     private Mutex? _singleInstanceMutex;
     private bool _ownsSingleInstanceMutex;
+
+    /// <summary>
+    /// True when this client is the Windows shell (no explorer.exe, so the launcher is shown): either Windows started it
+    /// as the account's Shell, or it was started with --shell for testing. False on a normal PC - nothing changes there.
+    /// </summary>
+    public static bool IsShellMode { get; private set; }
+
+    /// <summary>True only when the Shell registry value really is this exe (not just --shell). Only then may the client kill explorer.exe.</summary>
+    public static bool IsRegistryShell { get; private set; }
 
     public App()
     {
@@ -70,6 +80,10 @@ public partial class App : Application
         // ShutdownMode (OnLastWindowClose) would exit the whole app the moment that window closed
         // for any reason, taking the lock screen and keyboard block down with it.
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
+        // Before MainWindow: its AppController locks the PC straight away and already needs to know whether to show a launcher.
+        IsRegistryShell = ShellModeDetector.RegistryPointsHere();
+        IsShellMode = IsRegistryShell || ShellMode.HasStartArgument(e.Args);
 
         MainWindow = new MainWindow();
 
