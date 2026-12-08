@@ -85,6 +85,13 @@ shows what pressing it will do). It is off until you press it, so updating does 
 explorer for repairs; it is closed again at the next lock or session). Until you save once, the shortcuts that were on the
 desktop are shown. The choice is saved in `%ProgramData%\ClubControl\launcher-icons.json` and survives updates.
 
+Players start a program with a **double click** on its icon (a single click does nothing).
+
+**Admin mode during a session:** in launcher mode **Ctrl+Shift+F12** also works on a PC that is free or in a running session. After the
+staff password the launcher comes in front of the game with the same **Manage icons** / **Open desktop** buttons. The session keeps
+running and billing as normal and the PC does **not** go into Repair. Press Ctrl+Shift+F12 again to leave admin mode (the game comes
+back to the front); it also ends by itself when the session ends or a new one starts.
+
 **Before you roll it out:** try it on one spare PC first (turn it on while only that PC is connected, or start the
 client with `--shell` to see the launcher without changing the registry). Keep the player's Windows account a
 *standard* (non-admin) user - programs started from the launcher inherit the client's rights. **Do not uninstall the

@@ -1,6 +1,9 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Runtime.InteropServices;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using ClubControl.Client.Resources;
@@ -12,7 +15,7 @@ namespace ClubControl.Client.Windows;
 /// <summary>
 /// The screen players see instead of the Windows desktop when the client is the shell: the Windows wallpaper with one
 /// icon per program staff made visible. Never topmost, so a started game (and the lock and timer windows) covers it.
-/// After the staff unlock it also offers "Manage icons" and "Open desktop".
+/// Icons start on a double click. After the staff unlock (or Ctrl+Shift+F12 during a session) it also offers "Manage icons" and "Open desktop".
 /// </summary>
 public partial class LauncherWindow : Window
 {
@@ -38,6 +41,31 @@ public partial class LauncherWindow : Window
             WallpaperImage.Source = wallpaper.Image;
             WallpaperImage.Stretch = wallpaper.Stretch;
         }
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
+
+    private static readonly IntPtr HWND_BOTTOM = new(1);
+    private const uint SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002, SWP_NOACTIVATE = 0x0010;
+
+    /// <summary>Raises the launcher above a running game (not above the topmost timer window), e.g. for the admin tools in a session.</summary>
+    public void BringToFront()
+    {
+        if (!IsVisible)
+            Show();
+
+        Topmost = true;   // flipping Topmost on and off is the reliable way to lift a normal window to the top
+        Topmost = false;
+        Activate();
+    }
+
+    /// <summary>Puts the launcher behind every other window again, so a running game is visible after the admin tools close.</summary>
+    public void SendToBottom()
+    {
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle != IntPtr.Zero)
+            SetWindowPos(handle, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
 
     /// <summary>Re-reads the icon list and shows or hides the staff buttons.</summary>
@@ -92,11 +120,11 @@ public partial class LauncherWindow : Window
             ToolTip = entry.Name,
             Tag = entry
         };
-        button.Click += OnIconClick;
+        button.MouseDoubleClick += OnIconDoubleClick; // double click, so a stray single click does not start a game
         return button;
     }
 
-    private void OnIconClick(object sender, RoutedEventArgs e)
+    private void OnIconDoubleClick(object sender, MouseButtonEventArgs e)
     {
         var entry = (LauncherEntry)((Button)sender).Tag;
         StatusText.Text = LauncherStore.Start(entry) ? "" : Strings.Format("LauncherStartFailed", entry.Name);

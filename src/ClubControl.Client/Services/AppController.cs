@@ -32,6 +32,8 @@ public class AppController
     private LauncherWindow? _launcherWindow;
     private bool? _launcherStaffMode;      // what the launcher was last loaded for; null = not loaded yet
     private Process? _desktopProcess;      // the explorer.exe staff started with "Open desktop"
+    private bool _desktopOpen;             // the launcher is hidden because staff opened the Windows desktop
+    private bool _staffTools;              // admin mode inside a running session / free PC: staff buttons on, session untouched
     private NativeKeyboardHook? _blockingHook;
 
     private PcState _state = PcState.Locked;
@@ -193,6 +195,7 @@ public class AppController
 
         if (isNewSession)
         {
+            _staffTools = false; // admin mode never carries over into the next customer's session
             _warnedMinutes1 = false;
             _warnedMinutes2 = false;
             _warnedCost = false;
@@ -366,7 +369,7 @@ public class AppController
 
     private void ShowUnlockPrompt()
     {
-        if (_state is not (PcState.Locked or PcState.LimitReached))
+        if (_state == PcState.ManualUnlocked)
             return;
 
         if (_unlockWindow is not null)
@@ -381,7 +384,7 @@ public class AppController
             window.PauseTopmost = true;
 
         _unlockWindow = new UnlockWindow(_unlockPasswordHash);
-        _unlockWindow.Unlocked += ManualUnlock;
+        _unlockWindow.Unlocked += OnUnlockAccepted;
         _unlockWindow.Closed += (_, _) =>
         {
             _unlockWindow = null;
@@ -397,7 +400,43 @@ public class AppController
 
     private void CloseUnlockPrompt() => _unlockWindow?.Close();
 
-    /// <summary>Correct password entered: open the PC for free use (no session, no billing) until the server says otherwise.</summary>
+    /// <summary>
+    /// Correct password entered. On a locked PC that opens it for free use (Repair); in a session or on a free PC (launcher mode
+    /// only) it just turns the admin tools on and leaves the session alone.
+    /// </summary>
+    private void OnUnlockAccepted()
+    {
+        if (_state is PcState.Locked or PcState.LimitReached)
+        {
+            ManualUnlock();
+            return;
+        }
+
+        CloseUnlockPrompt();
+        EnterStaffTools();
+    }
+
+    /// <summary>Admin mode on a PC that is not locked: launcher with "Manage icons" / "Open desktop", in front of any game. No Repair state, no report.</summary>
+    private void EnterStaffTools()
+    {
+        if (!App.IsShellMode || _state is not (PcState.Free or PcState.PrepaySession or PcState.PostpaySession))
+            return;
+
+        _staffTools = true;
+        ShowLauncher(staff: true);
+        _launcherWindow?.BringToFront();
+    }
+
+    /// <summary>Ctrl+Shift+F12 pressed again in admin mode: back to the normal launcher, the game on top.</summary>
+    private void LeaveStaffTools()
+    {
+        _staffTools = false;
+        CloseDesktop();
+        ShowLauncher(staff: false);
+        _launcherWindow?.SendToBottom();
+    }
+
+    /// <summary>Correct password entered on a locked PC: open the PC for free use (no session, no billing) until the server says otherwise.</summary>
     private void ManualUnlock()
     {
         if (_state is not (PcState.Locked or PcState.LimitReached))
@@ -513,6 +552,8 @@ public class AppController
         if (!App.IsShellMode)
             return;
 
+        staff |= _staffTools; // updates that arrive while admin mode is on must not switch it off
+
         if (!staff && _launcherStaffMode != false)
             CloseDesktop(); // only on the way in from "not shown" or from the Repair state, not on every update
 
@@ -530,7 +571,7 @@ public class AppController
             _launcherStaffMode = staff;
         }
 
-        if (!_launcherWindow.IsVisible)
+        if (!_launcherWindow.IsVisible && !_desktopOpen) // staff opened the Windows desktop: leave it uncovered
             _launcherWindow.Show();
     }
 
@@ -540,6 +581,7 @@ public class AppController
             return;
 
         CloseDesktop();
+        _staffTools = false;
         _launcherWindow?.Close();
         _launcherWindow = null;
         _launcherStaffMode = null;
@@ -551,6 +593,7 @@ public class AppController
         try
         {
             _desktopProcess = Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = true });
+            _desktopOpen = true;
             _launcherWindow?.Hide();
         }
         catch (Exception ex)
@@ -593,6 +636,7 @@ public class AppController
         }
         finally
         {
+            _desktopOpen = false;
             _desktopProcess?.Dispose();
             _desktopProcess = null;
         }
@@ -601,27 +645,44 @@ public class AppController
     // ---- keyboard hook ----
 
     /// <summary>Runs inside the low-level hook, so it must return fast: the prompt is opened later, on the UI queue.</summary>
-    private bool OnLockedKeyDown(int vkCode)
+    private bool OnKeyDown(int vkCode)
     {
         if (UnlockHotkey.IsPressed(vkCode))
         {
-            Application.Current.Dispatcher.BeginInvoke(ShowUnlockPrompt);
+            Application.Current.Dispatcher.BeginInvoke(OnUnlockHotkey);
             return true;
         }
 
-        return BlockedKeys.IsBlockedCombo(vkCode);
+        // Only a locked PC loses its Win/Alt+Tab keys; in a session the hook just waits for the hotkey.
+        return IsLockedState && BlockedKeys.IsBlockedCombo(vkCode);
+    }
+
+    private bool IsLockedState => _state is PcState.Locked or PcState.LimitReached;
+
+    private void OnUnlockHotkey()
+    {
+        if (IsLockedState)
+            ShowUnlockPrompt();
+        else if (App.IsShellMode && _state is PcState.Free or PcState.PrepaySession or PcState.PostpaySession)
+        {
+            if (_staffTools)
+                LeaveStaffTools();
+            else
+                ShowUnlockPrompt();
+        }
     }
 
     private void UpdateHook()
     {
-        var shouldBlock = _state is PcState.Locked or PcState.LimitReached;
+        // The hook is also needed outside the lock in launcher mode, to hear the admin-mode hotkey during a session.
+        var shouldHook = IsLockedState || App.IsShellMode;
 
-        if (shouldBlock && _blockingHook is null)
+        if (shouldHook && _blockingHook is null)
         {
-            _blockingHook = new NativeKeyboardHook(OnLockedKeyDown);
+            _blockingHook = new NativeKeyboardHook(OnKeyDown);
             _blockingHook.Install();
         }
-        else if (!shouldBlock && _blockingHook is not null)
+        else if (!shouldHook && _blockingHook is not null)
         {
             _blockingHook.Uninstall();
             _blockingHook = null;

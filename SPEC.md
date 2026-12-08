@@ -66,6 +66,7 @@ One club, one admin laptop (server), up to ~30 gaming PCs (clients) on the same 
 - Which icons: shortcuts found on the Public/user Desktop and in the Start Menus. Until staff save once, the desktop shortcuts are shown. The choice is per PC, in `%ProgramData%\ClubControl\launcher-icons.json`.
 - Switching: the admin panel has one "Turn launcher on / off" button (`Setting.LauncherMode`, off by default, sent to clients in `ApplySettings` as `ClientSettingsDto.LauncherMode`; null = not told = do nothing). A client whose HKCU `Shell` value differs from it fixes the value and restarts the PC, only while it is Locked with no unlock prompt open (never in a session or at the limit), and never repeats the same switch within 10 minutes (`ShellSwitchPlan`, `shell-switch.txt`).
 - After the staff unlock (Repair state) the launcher also shows "Manage icons" (tick which icons players see, add a program with a file picker) and "Open desktop" (starts explorer.exe; ended again at the next lock or session).
+- Icons start on a double click. In launcher mode Ctrl+Shift+F12 also works while the PC is free or in a session: after the staff password the same two buttons appear on the launcher, raised above the game, without a Repair state and without any report to the server. Pressing the hotkey again, the end of the session or a new session turns admin mode off.
 
 **Commands from server:** Lock, Unlock, StartSession, UpdateSession, EndSession, Shutdown, Restart, ApplySettings.
 
