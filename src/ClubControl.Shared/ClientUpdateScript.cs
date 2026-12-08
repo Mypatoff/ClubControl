@@ -19,6 +19,15 @@ public static class ClientUpdateScript
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "ClubControl", "client-healthy.flag");
 
     /// <summary>
+    /// Name of the client's single-instance mutex (App.xaml.cs uses the same constant). The update script holds it
+    /// while it swaps files, so a copy of the OLD build started by the 1-minute scheduled task cannot start and lock the files.
+    /// </summary>
+    public const string ClientSingleInstanceMutexName = "Global\\ClubControl.Client.SingleInstance";
+
+    // robocopy's default is 1,000,000 retries 30 s apart, i.e. a locked file hangs the script. A few quick retries, then fail.
+    private const string RobocopyRetry = "/R:5 /W:2";
+
+    /// <summary>
     /// The folder inside the extracted zip that actually holds the client exe. Normally the zip
     /// root, but zipping the publish folder itself (instead of its contents) adds one wrapper
     /// folder, so that is accepted too. Anything else is rejected - copying a zip that has no exe
@@ -52,15 +61,25 @@ public static class ClientUpdateScript
     /// database is copied once the old server has exited, and put back on a rollback. A new build may
     /// upgrade club.db before it fails, and the old build must not be started on a newer database.
     /// </para>
+    /// <para>
+    /// <paramref name="singleInstanceMutexName"/> (client only): the script takes this mutex once the old process has exited
+    /// and keeps it until it starts a client itself. The scheduled task relaunches the client every minute; without the
+    /// mutex that relaunch could start the old build in the middle of the swap, lock its files, and even write the health marker.
+    /// </para>
     /// </summary>
     public static string Build(int clientPid, string sourceDir, string extractDir, string installDir, string exeName,
         string backupDir, string markerPath, int exitWaitSeconds = 60, int healthSeconds = 90,
-        string? databasePath = null, string? databaseCopyPath = null)
+        string? databasePath = null, string? databaseCopyPath = null, string? singleInstanceMutexName = null)
     {
         var exePath = Path.Combine(installDir, exeName);
         var processName = Path.GetFileNameWithoutExtension(exeName);
 
         var withDatabase = databasePath is not null && databaseCopyPath is not null;
+        var withGuard = singleInstanceMutexName is not null;
+
+        // Every place that starts a client first lets go of the mutex, or the client would exit as "a second copy".
+        var release = withGuard ? "Release-Guard; " : "";
+        var startOld = $"{release}Start-Process -FilePath {Q(exePath)} -WorkingDirectory {Q(installDir)}";
 
         var lines = new List<string>
         {
@@ -71,42 +90,48 @@ public static class ClientUpdateScript
             $"Wait-Process -Id $clientPid -Timeout {exitWaitSeconds} -ErrorAction SilentlyContinue",
             "if (Get-Process -Id $clientPid -ErrorAction SilentlyContinue) { exit 1 }",
             "Start-Sleep -Seconds 1",
+        };
 
+        if (withGuard)
+            lines.AddRange(GuardSteps(singleInstanceMutexName!, processName));
+
+        lines.AddRange(new[]
+        {
             $"function Restore-OldBuild {{",
             $"    Get-Process -Name {Q(processName)} -ErrorAction SilentlyContinue | Stop-Process -Force",
             "    Start-Sleep -Seconds 2",
-        };
+        });
 
         if (withDatabase)
             lines.AddRange(DatabaseSteps(databasePath!, databaseCopyPath!, restore: true, indent: "    "));
 
         lines.AddRange(new[]
         {
-            $"    robocopy {Q(backupDir)} {Q(installDir)} /MIR | Out-Null",
-            $"    Start-Process -FilePath {Q(exePath)} -WorkingDirectory {Q(installDir)}",
+            $"    robocopy {Q(backupDir)} {Q(installDir)} /MIR {RobocopyRetry} | Out-Null",
+            $"    {startOld}",
             "}",
 
             $"if (Test-Path {Q(backupDir)}) {{ Remove-Item -Recurse -Force {Q(backupDir)} }}",
-            $"robocopy {Q(installDir)} {Q(backupDir)} /E | Out-Null",
+            $"robocopy {Q(installDir)} {Q(backupDir)} /E {RobocopyRetry} | Out-Null",
             // robocopy: 0-7 mean "copied (some/none)", 8 and up mean something failed. The install folder is still
             // untouched here, so the old build just starts again; Restore-OldBuild would mirror a broken backup over it.
-            $"if ($LASTEXITCODE -ge 8) {{ Remove-Item -Recurse -Force {Q(backupDir)} -ErrorAction SilentlyContinue; Start-Process -FilePath {Q(exePath)} -WorkingDirectory {Q(installDir)}; exit 4 }}",
+            $"if ($LASTEXITCODE -ge 8) {{ Remove-Item -Recurse -Force {Q(backupDir)} -ErrorAction SilentlyContinue; {startOld}; exit 4 }}",
         });
 
         if (withDatabase)
         {
             lines.Add("try {");
             lines.AddRange(DatabaseSteps(databasePath!, databaseCopyPath!, restore: false, indent: "    "));
-            lines.Add($"}} catch {{ Remove-Item -Recurse -Force {Q(backupDir)} -ErrorAction SilentlyContinue; Start-Process -FilePath {Q(exePath)} -WorkingDirectory {Q(installDir)}; exit 4 }}");
+            lines.Add($"}} catch {{ Remove-Item -Recurse -Force {Q(backupDir)} -ErrorAction SilentlyContinue; {startOld}; exit 4 }}");
         }
 
         lines.AddRange(new[]
         {
-            $"robocopy {Q(sourceDir)} {Q(installDir)} /E /IS /IT | Out-Null",
+            $"robocopy {Q(sourceDir)} {Q(installDir)} /E /IS /IT {RobocopyRetry} | Out-Null",
             "if ($LASTEXITCODE -ge 8) { Restore-OldBuild; exit 2 }",
 
             $"Remove-Item {Q(markerPath)} -Force -ErrorAction SilentlyContinue",
-            $"Start-Process -FilePath {Q(exePath)} -WorkingDirectory {Q(installDir)}",
+            startOld,
             $"$deadline = (Get-Date).AddSeconds({healthSeconds})",
             $"while (-not (Test-Path {Q(markerPath)}) -and (Get-Date) -lt $deadline) {{ Start-Sleep -Seconds 1 }}",
             $"if (-not (Test-Path {Q(markerPath)})) {{ Restore-OldBuild; exit 3 }}",
@@ -123,6 +148,26 @@ public static class ClientUpdateScript
 
         return string.Join(Environment.NewLine, lines);
     }
+
+    /// <summary>
+    /// Takes the single-instance mutex so no client can start during the swap. A client that the scheduled task already
+    /// relaunched holds it, so such a leftover process is stopped first. If the mutex still cannot be had the update goes on
+    /// anyway (the robocopy retries and the health check still protect it); nothing here can end the script.
+    /// </summary>
+    private static IEnumerable<string> GuardSteps(string mutexName, string processName) => new[]
+    {
+        "$guard = $null",
+        "try {",
+        $"    $guard = New-Object System.Threading.Mutex($false, {Q(mutexName)})",
+        // An abandoned mutex (its owner was killed) is still ours once WaitOne throws.
+        "    try { $held = $guard.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $held = $true }",
+        "    if (-not $held) {",
+        $"        Get-Process -Name {Q(processName)} -ErrorAction SilentlyContinue | Stop-Process -Force",
+        "        try { $held = $guard.WaitOne(10000) } catch [System.Threading.AbandonedMutexException] { $held = $true }",
+        "    }",
+        "} catch { }",
+        "function Release-Guard { if ($guard) { try { $guard.ReleaseMutex() } catch { }; $guard.Dispose(); $script:guard = $null } }",
+    };
 
     // The database file plus the files SQLite keeps beside it while the database is open (or after a crash).
     private static readonly string[] DatabaseFileSuffixes = { "", "-wal", "-shm" };

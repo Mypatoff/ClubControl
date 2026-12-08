@@ -148,6 +148,47 @@ public class ClientUpdateScriptTests : IDisposable
     }
 
     [Fact]
+    public void Build_WithMutexName_HoldsItDuringTheSwapAndReleasesItBeforeEveryStart()
+    {
+        // The scheduled task relaunches the client every minute; holding the single-instance mutex makes that relaunch exit at once.
+        var script = ClientUpdateScript.Build(1234, @"C:\Temp\src", @"C:\Temp\extract", @"C:\Club\Client", "App.exe",
+            @"C:\Temp\backup", @"C:\Data\healthy.flag", singleInstanceMutexName: @"Global\Test.Mutex");
+
+        var take = script.IndexOf("Mutex($false, 'Global\\Test.Mutex')", StringComparison.Ordinal);
+        var backup = script.IndexOf("robocopy 'C:\\Club\\Client' 'C:\\Temp\\backup' /E", StringComparison.Ordinal);
+        var copy = script.IndexOf("robocopy 'C:\\Temp\\src' 'C:\\Club\\Client'", StringComparison.Ordinal);
+
+        Assert.True(take >= 0 && take < backup && backup < copy, "the mutex must be taken before anything in the install folder is touched");
+
+        // Every Start-Process (new build, old build after rollback, old build after a failed backup) lets go of it first.
+        var starts = 0;
+        for (var i = script.IndexOf("Start-Process", StringComparison.Ordinal); i >= 0; i = script.IndexOf("Start-Process", i + 1, StringComparison.Ordinal))
+        {
+            starts++;
+            Assert.Equal("Release-Guard; ", script.Substring(i - "Release-Guard; ".Length, "Release-Guard; ".Length));
+        }
+        Assert.True(starts >= 3);
+    }
+
+    [Fact]
+    public void Build_WithoutMutexName_HasNoMutexSteps()
+    {
+        var script = BuildScript();
+
+        Assert.DoesNotContain("Mutex", script);
+        Assert.DoesNotContain("Release-Guard", script);
+    }
+
+    [Fact]
+    public void Build_RobocopyCallsAreBoundedSoALockedFileCannotHangTheScript()
+    {
+        var script = BuildScript();
+
+        foreach (var line in script.Split(Environment.NewLine).Where(l => l.Contains("robocopy")))
+            Assert.Contains("/R:5 /W:2", line);
+    }
+
+    [Fact]
     public void Build_QuotesPathsSoAnApostropheCannotBreakOutOfTheString()
     {
         var script = BuildScript(installDir: @"C:\Bob's Club\Client");

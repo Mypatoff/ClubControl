@@ -308,3 +308,12 @@ C# .NET 8. WPF for Server (admin panel + hosted ASP.NET Core/SignalR) and Client
       per-user `HKCU Winlogon Shell` honoured on Windows 11, `.lnk` icon extraction and the file picker without explorer, whether the shell
       instance exiting on the single-instance mutex logs the user off, explorer not restarting by itself after "Open desktop" is closed.
       Known gap: uninstalling the client while launcher mode is ON leaves the account without a shell (turn it off first; no uninstall hook yet).
+- [x] Post-phase-6 fix: "Update client" raced the scheduled task that relaunches the client every minute. In the gap between the
+      old client exiting and the new files being copied, the task could start the OLD build, which locked its files (robocopy
+      had no retry limit, so the script could hang), exited the new build on the single-instance mutex and still wrote the
+      health marker - the PC stayed on the old version. Now `ClientUpdateScript.Build(singleInstanceMutexName:)` takes the
+      client's single-instance mutex (`ClientUpdateScript.ClientSingleInstanceMutexName`, also used by `App`) once the old
+      process has exited, stops any already-relaunched old process, releases it only right before it starts a client itself,
+      and every robocopy has `/R:5 /W:2`. Server update is unchanged (no mutex name). The script is written by the OLD client,
+      so PCs need one more update with the previous behaviour before they get this protection. Script text covered by
+      `ClientUpdateScriptTests` (296 pass on Linux); never run in real PowerShell - try "Update client" on a spare PC.

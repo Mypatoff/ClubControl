@@ -12,7 +12,7 @@ public partial class App : Application
     // "Global\" (not per-session) so this still catches a second copy started under the same kiosk
     // account from a different login session - e.g. RDP or fast user switching, not just a stray
     // double-launch in the same session.
-    private const string SingleInstanceMutexName = "Global\\ClubControl.Client.SingleInstance";
+    private const string SingleInstanceMutexName = ClientUpdateScript.ClientSingleInstanceMutexName;
     private Mutex? _singleInstanceMutex;
     private bool _ownsSingleInstanceMutex;
 

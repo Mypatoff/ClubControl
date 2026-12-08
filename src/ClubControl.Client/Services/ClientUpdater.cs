@@ -19,7 +19,8 @@ namespace ClubControl.Client.Services;
 /// the actual file swap to a short PowerShell script since a running .exe cannot overwrite its own
 /// files, then exits so the script can bring the updated build back up (or restore the old one if
 /// it does not come up healthy - see ClientUpdateScript.Build). The App-level single-instance
-/// mutex (see App.xaml.cs) makes it harmless if the Task Scheduler restart policy also relaunches it.
+/// mutex (see App.xaml.cs) makes a second copy harmless, and the update script holds that same mutex during the file
+/// swap so the Task Scheduler's 1-minute relaunch cannot start the OLD build in the middle of it.
 /// </summary>
 public static class ClientUpdater
 {
@@ -77,7 +78,8 @@ public static class ClientUpdater
 
             var scriptPath = Path.Combine(tempDir, "ClubControl.Client.Update.ps1");
             await File.WriteAllTextAsync(scriptPath, ClientUpdateScript.Build(
-                Environment.ProcessId, sourceDir, extractDir, installDir, exeName, backupDir, ClientUpdateScript.HealthMarkerPath));
+                Environment.ProcessId, sourceDir, extractDir, installDir, exeName, backupDir, ClientUpdateScript.HealthMarkerPath,
+                singleInstanceMutexName: ClientUpdateScript.ClientSingleInstanceMutexName));
 
             Process.Start(new ProcessStartInfo("powershell.exe",
                 $"-WindowStyle Hidden -ExecutionPolicy Bypass -File \"{scriptPath}\"")
