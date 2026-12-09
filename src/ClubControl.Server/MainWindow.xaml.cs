@@ -253,7 +253,7 @@ public partial class MainWindow : Window
     // froze the window for part of every second), then the results are shown on the UI thread. Only raw data crosses
     // over: the texts come from Strings, which uses the UI thread's language.
     private sealed record PanelData(Dictionary<int, string> TariffNames, Dictionary<int, SessionService.ActiveSessionSnapshot> Snapshots,
-        List<Pc> Pcs, Shift? OpenShift, BarService.UnpaidSummary Unpaid, int NewestEventId, List<EventLogEntry>? Events, bool LauncherMode);
+        List<Pc> Pcs, Shift? OpenShift, BarService.UnpaidSummary Unpaid, int NewestEventId, List<EventLogEntry>? Events, bool LauncherMode, bool BarEnabled);
 
     private bool _refreshing;
     private bool _refreshAgain;
@@ -308,6 +308,7 @@ public partial class MainWindow : Window
             var pcs = await db.Pcs.AsNoTracking().OrderBy(p => p.Number).ToListAsync();
             var openShift = await ShiftHelper.GetOpenAsync(db);
             var launcherMode = await db.Settings.AsNoTracking().Select(s => s.LauncherMode).FirstOrDefaultAsync();
+            var barEnabled = await db.Settings.AsNoTracking().Select(s => (bool?)s.BarEnabled).FirstOrDefaultAsync() ?? true; // no row yet = the default, on
             var unpaid = await scope.ServiceProvider.GetRequiredService<BarService>().GetUnpaidSummaryAsync();
 
             // The newest id is a one-row read; the 200 lines are fetched only when there is something new.
@@ -321,7 +322,7 @@ public partial class MainWindow : Window
                     .ToListAsync();
             }
 
-            return new PanelData(tariffNames, snapshots, pcs, openShift, unpaid, newestEventId, events, launcherMode);
+            return new PanelData(tariffNames, snapshots, pcs, openShift, unpaid, newestEventId, events, launcherMode, barEnabled);
         });
         timer.Step("database");
 
@@ -376,7 +377,8 @@ public partial class MainWindow : Window
         UpdateShiftControls(data.OpenShift);
         UpdateLauncherButton(data.LauncherMode);
 
-        UnpaidChip.Visibility = data.Unpaid.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ApplyBarEnabled(data.BarEnabled);
+        UnpaidChip.Visibility = data.BarEnabled && data.Unpaid.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         StatUnpaidText.Text = Strings.Format("UnpaidChipFormat", data.Unpaid.Count, $"{data.Unpaid.TotalUzs:N0}");
 
         if (data.Events is not null)
@@ -1262,6 +1264,28 @@ public partial class MainWindow : Window
         var quiet = FindResource("SecondaryButtonStyle");
         NavComputersButton.Style = (Style)(bar ? quiet : active);
         NavBarButton.Style = (Style)(bar ? active : quiet);
+    }
+
+    private bool? _barShown; // what the bar controls currently show; null until the first refresh
+
+    /// <summary>
+    /// The Settings "bar" switch: off hides everything about the bar (the Bar page and its button, Sell, the Unpaid chip);
+    /// only the computers page is left. Nothing is deleted. Runs on every refresh, so a change in Settings shows within a second.
+    /// </summary>
+    private void ApplyBarEnabled(bool enabled)
+    {
+        if (_barShown == enabled)
+            return;
+
+        _barShown = enabled;
+        var visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+        NavPanel.Visibility = visibility; // with no bar, "Computers" would be the only button
+        SellButton.Visibility = visibility;
+
+        if (!enabled && BarPage.Visibility == Visibility.Visible)
+            ShowPage(bar: false);
+
+        FitToolbar(); // one button fewer (or more) in the action bar
     }
 
     private async void OnUnpaidChipClick(object sender, System.Windows.Input.MouseButtonEventArgs e)

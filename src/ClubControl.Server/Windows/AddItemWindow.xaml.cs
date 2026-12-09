@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using ClubControl.Server.Resources;
 using ClubControl.Server.Services;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ClubControl.Server.Windows;
@@ -52,9 +53,26 @@ public partial class AddItemWindow : Window
         Loaded += async (_, _) =>
         {
             await ReloadItemsAsync();
+
+            // Bar switched off in Settings: only "Other" (a name and a price) is left.
+            if (!await IsBarEnabledAsync())
+            {
+                BarTab.Visibility = Visibility.Collapsed;
+                SourceTabs.SelectedItem = OtherTab;
+                NameBox.Focus();
+                return;
+            }
+
             await LoadProductsAsync();
             ProductBox.Focus();
         };
+    }
+
+    private async Task<bool> IsBarEnabledAsync()
+    {
+        using var scope = _services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ClubControl.Server.Data.ClubDbContext>();
+        return await db.Settings.AsNoTracking().Select(s => (bool?)s.BarEnabled).FirstOrDefaultAsync() ?? true;
     }
 
     /// <summary>The products that can be sold now, best sellers first.</summary>

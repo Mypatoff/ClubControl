@@ -41,6 +41,12 @@ public class Setting
     public int BarCupPriceUzs { get; set; }
 
     /// <summary>
+    /// The "Bar" switch (Settings > General). Off = the whole bar is hidden from the admin panel (Bar page, Sell button,
+    /// Unpaid chip, "From the bar" in Add item, Reports > Bar). Nothing is deleted, so turning it on shows everything again.
+    /// </summary>
+    public bool BarEnabled { get; set; } = true;
+
+    /// <summary>
     /// "Launcher mode" (admin panel toolbar button): when on, every client PC makes itself the Windows shell for its
     /// player account (the launcher replaces the desktop) and restarts once. Off = normal Windows desktop. Off until the
     /// admin presses the button, so installing this version changes nothing by itself.

@@ -6,9 +6,11 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
+using ClubControl.Server.Data;
 using ClubControl.Server.Resources;
 using ClubControl.Server.Services;
 using ClubControl.Shared;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Win32;
 
@@ -237,9 +239,12 @@ public partial class ReportsWindow : Window
                 ? await reports.BuildShiftReportAsync(shifts.Count == 0 ? 0 : shifts[shiftIndex].Id, kind)
                 : await reports.BuildReportAsync(fromLocal.ToUniversalTime(), toLocalExclusive.ToUniversalTime(), kind);
 
-            var barShifts = await reports.GetBarShiftHistoryAsync(DateTime.UtcNow);
-            var unpaidNow = await reports.GetUnpaidNowAsync();
-            return (shifts, shiftIndex, built, barShifts, unpaidNow);
+            // Bar switched off in Settings: no bar report (the tab is hidden and the CSV has no bar part).
+            var db = scope.ServiceProvider.GetRequiredService<ClubDbContext>();
+            var barEnabled = await db.Settings.AsNoTracking().Select(s => (bool?)s.BarEnabled).FirstOrDefaultAsync() ?? true;
+            var barShifts = barEnabled ? await reports.GetBarShiftHistoryAsync(DateTime.UtcNow) : new List<ReportsService.BarShiftReport>();
+            var unpaidNow = barEnabled ? await reports.GetUnpaidNowAsync() : 0;
+            return (shifts, shiftIndex, built, barShifts, unpaidNow, barEnabled);
         });
 
         if (ticket != _refreshTicket)
@@ -252,6 +257,7 @@ public partial class ReportsWindow : Window
         var report = loaded.built;
         _lastReport = report;
 
+        BarReportTab.Visibility = loaded.barEnabled ? Visibility.Visible : Visibility.Collapsed;
         ShowBar(loaded.barShifts, loaded.unpaidNow);
 
         TotalIncomeValue.Text = $"{report.Totals.TotalIncomeUzs:N0} UZS";

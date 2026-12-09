@@ -229,6 +229,9 @@
   <data name="LabelAutoShutdown" xml:space="preserve">
     <value>Band boʻlmagan bloklangan kompyuterlarni oʻchirish (daqiqa, 0 = oʻchirilgan)</value>
   </data>
+  <data name="LabelBarEnabled" xml:space="preserve">
+    <value>Barni koʻrsatish (Bar sahifasi, Sotish, toʻlanmagan bar savdolari, bar mahsulotlari va hisobot)</value>
+  </data>
   <data name="AfterSessionClose" xml:space="preserve">
     <value>Jarayonlarni yopish</value>
   </data>

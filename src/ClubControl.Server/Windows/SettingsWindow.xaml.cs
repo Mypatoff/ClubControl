@@ -79,6 +79,7 @@ public partial class SettingsWindow : Window
         ProcessListLabel.Text = Strings.Get("LabelProcessList");
         UnlockPasswordLabel.Text = Strings.Get("LabelUnlockPassword");
         AutoShutdownLabel.Text = Strings.Get("LabelAutoShutdown");
+        BarEnabledCheck.Content = Strings.Get("LabelBarEnabled");
         AdminPasswordSectionLabel.Text = Strings.Get("LabelChangeAdminPassword");
         AdminPasswordHintLabel.Text = Strings.Get("HintChangeAdminPassword");
         CurrentAdminPasswordLabel.Text = Strings.Get("LabelCurrentAdminPassword");
@@ -151,6 +152,7 @@ public partial class SettingsWindow : Window
 
         ProcessListBox.Text = _setting.ProcessListCsv;
         AutoShutdownBox.Text = _setting.AutoShutdownAfterMinutes.ToString();
+        BarEnabledCheck.IsChecked = _setting.BarEnabled;
 
         TariffGrid.ItemsSource = _tariffs;
         TariffColumn.ItemsSource = _tariffs;
@@ -348,6 +350,7 @@ public partial class SettingsWindow : Window
             _setting.AdminPasswordHash = newAdminPasswordHash;
 
         _setting.AutoShutdownAfterMinutes = ParseInt(AutoShutdownBox.Text, _setting.AutoShutdownAfterMinutes);
+        _setting.BarEnabled = BarEnabledCheck.IsChecked == true;
 
         foreach (var tariff in _tariffs)
             tariff.Name = tariff.Name.Trim();

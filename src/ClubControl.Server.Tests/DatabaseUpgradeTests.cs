@@ -26,6 +26,9 @@ public class DatabaseUpgradeTests : IDisposable
     // The last schema before the launcher switch (AddLauncherMode).
     private const string BeforeLauncherModeMigration = "20261107172559_AddPcTariffForeignKey";
 
+    // The last schema before the Bar switch (AddBarEnabled).
+    private const string BeforeBarEnabledMigration = "20261207153511_AddLauncherMode";
+
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
     private readonly string _backupDirectory = Path.Combine(Path.GetTempPath(), "clubcontrol-upgrade-" + Guid.NewGuid());
 
@@ -38,6 +41,27 @@ public class DatabaseUpgradeTests : IDisposable
         using var command = _connection.CreateCommand();
         command.CommandText = sql;
         command.ExecuteNonQuery();
+    }
+
+    /// <summary>A Settings row written by an old build: every required column filled with an empty value (the schema is read, so this keeps working as columns are added).</summary>
+    private void InsertEmptySettingsRow()
+    {
+        var columns = new List<string>();
+        var values = new List<string>();
+        using (var info = _connection.CreateCommand())
+        {
+            info.CommandText = "SELECT name, type, \"notnull\", dflt_value FROM pragma_table_info('Settings')";
+            using var reader = info.ExecuteReader();
+            while (reader.Read())
+            {
+                if (reader.GetInt32(2) == 0 || !reader.IsDBNull(3))
+                    continue;
+                columns.Add(reader.GetString(0));
+                values.Add(reader.GetString(0) == "ServerId" ? "'D3B6D5C9-6B0B-4E2B-9C59-2C0E5D0C8E11'" : reader.GetString(1) == "TEXT" ? "''" : "0");
+            }
+        }
+
+        Exec($"INSERT INTO Settings ({string.Join(", ", columns)}) VALUES ({string.Join(", ", values)})");
     }
 
     [Fact]
@@ -198,6 +222,22 @@ public class DatabaseUpgradeTests : IDisposable
         Assert.Equal(1, (await upgraded.Pcs.AsNoTracking().SingleAsync()).Number);
         Assert.False((await SettingsHelper.GetOrCreateAsync(upgraded)).LauncherMode); // nothing changes until the admin presses the button
         Assert.Single(Directory.GetFiles(_backupDirectory, "club_before-upgrade_*.db"));
+    }
+
+    [Fact]
+    public async Task The_bar_switch_is_added_and_starts_on_so_an_existing_bar_stays_visible()
+    {
+        using (var old = NewDb())
+            await old.GetService<IMigrator>().MigrateAsync(BeforeBarEnabledMigration);
+
+        InsertEmptySettingsRow();
+
+        using (var db = NewDb())
+            await DatabaseUpgrade.MigrateAsync(db, _backupDirectory);
+
+        using var upgraded = NewDb();
+        Assert.Empty(await upgraded.Database.GetPendingMigrationsAsync());
+        Assert.True((await SettingsHelper.GetOrCreateAsync(upgraded)).BarEnabled);
     }
 
     [Fact]

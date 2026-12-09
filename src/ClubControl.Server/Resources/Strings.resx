@@ -229,6 +229,9 @@
   <data name="LabelAutoShutdown" xml:space="preserve">
     <value>Shut down idle locked PCs after (minutes, 0 = disabled)</value>
   </data>
+  <data name="LabelBarEnabled" xml:space="preserve">
+    <value>Show the bar (Bar page, Sell, unpaid bar sales, bar items and report)</value>
+  </data>
   <data name="AfterSessionClose" xml:space="preserve">
     <value>Close processes</value>
   </data>

@@ -229,6 +229,9 @@
   <data name="LabelAutoShutdown" xml:space="preserve">
     <value>Выключать простаивающие заблокированные ПК через (минуты, 0 = отключено)</value>
   </data>
+  <data name="LabelBarEnabled" xml:space="preserve">
+    <value>Показывать бар (страница «Бар», «Продажа», неоплаченные продажи бара, товары бара и отчёт)</value>
+  </data>
   <data name="AfterSessionClose" xml:space="preserve">
     <value>Закрыть процессы</value>
   </data>

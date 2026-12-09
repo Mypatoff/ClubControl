@@ -383,6 +383,9 @@ namespace ClubControl.Server.Data.Migrations
                     b.Property<int>("BarCupPriceUzs")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("BarEnabled")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("ClientUnlockPasswordHash")
                         .HasColumnType("TEXT");
 
