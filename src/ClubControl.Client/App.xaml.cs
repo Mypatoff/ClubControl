@@ -3,6 +3,7 @@ using System.Threading;
 using System.Windows;
 using ClubControl.Client.Native;
 using ClubControl.Client.Services;
+using ClubControl.Shared;
 
 namespace ClubControl.Client;
 
