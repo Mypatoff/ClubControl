@@ -47,9 +47,8 @@ public class Setting
     public bool BarEnabled { get; set; } = true;
 
     /// <summary>
-    /// "Launcher mode" (admin panel toolbar button): when on, every client PC makes itself the Windows shell for its
-    /// player account (the launcher replaces the desktop) and restarts once. Off = normal Windows desktop. Off until the
-    /// admin presses the button, so installing this version changes nothing by itself.
+    /// NOT USED any more: the launcher feature was removed. The column stays (like OfflineUnlockWaitSeconds) because databases
+    /// already ran migration AddLauncherMode; dropping it would need a new migration for no benefit.
     /// </summary>
     public bool LauncherMode { get; set; }
 }

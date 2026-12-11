@@ -145,7 +145,6 @@
                     BorderThickness="1" CornerRadius="12" Padding="10,8" SizeChanged="OnActionBarSizeChanged">
                 <DockPanel x:Name="ActionPanel">
                     <StackPanel x:Name="ActionRight" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
-                        <Button x:Name="LauncherButton" Margin="0,0,6,0" Style="{StaticResource SecondaryButtonStyle}" Click="OnLauncherToggle" />
                         <Button x:Name="ShiftButton" Margin="0,0,14,0" Style="{StaticResource SecondaryButtonStyle}" Click="OnShiftToggle" />
                         <Button x:Name="UpdateServerButton" Margin="0,0,6,0" Style="{StaticResource SecondaryButtonStyle}" Click="OnUpdateServer" />
                         <Button x:Name="SettingsButton" Margin="0,0,6,0" Style="{StaticResource SecondaryButtonStyle}" Click="OnSettings" />

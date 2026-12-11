@@ -42,8 +42,7 @@ One club, one admin laptop (server), up to ~30 gaming PCs (clients) on the same 
 - Borderless fullscreen topmost window on every monitor; re-asserts topmost every 2 s.
 - Shows club name, PC number, class, custom text (never a price). "Limit reached" shows "Please go to the admin".
 - While locked, a low-level keyboard hook (WH_KEYBOARD_LL) blocks: Win keys, Alt+Tab, Alt+Esc, Ctrl+Esc, Alt+F4. Hook is removed when unlocked.
-- Do NOT change Windows policies or Task Manager settings. Ctrl+Alt+Del cannot be blocked and that is accepted.
-- Only exception (owner-approved): the optional "client as Windows shell" feature may set the `Shell` registry value for one named player account, by an opt-in script with a matching uninstall script (see CLAUDE.md).
+- Do NOT change Windows policies, registry shell, or Task Manager settings. Ctrl+Alt+Del cannot be blocked and that is accepted.
 
 **Session timer (unlocked):**
 - Small always-on-top movable window in a corner.
@@ -59,14 +58,6 @@ One club, one admin laptop (server), up to ~30 gaming PCs (clients) on the same 
 - **Repair (admin panel):** when a PC with no session is unlocked this way, its card changes from Locked to **Repair** (purple, 0 UZS) and a "Repair" counter appears in the top bar. It ends when a session is started on it, or when the PC reconnects and is locked again (reboot, or offline for more than 15 s). A PC that is locked at its cost limit keeps showing its session instead (the unlock is only logged).
 - **Sessions while the server is unreachable:** the PC keeps running the session on its own clock. Prepay counts down and, at 00:00, the PC ends the session exactly as the server would (after-session action, then lock). Postpay keeps growing the cost with the same billing math as the server (`BillingCalculator.PostpayCostWithOpenSegment`) and, at the tariff maximum, locks as "Limit reached". While the server is reachable none of this locking happens on the client - the server stays the only one that ends sessions.
 - When the server comes back to a PC it considered offline, it sends the PC's current state (so a manually unlocked PC is locked again, or continues its session). No warning message.
-
-**Launcher (only when the client is the Windows shell; on a normal PC nothing changes):**
-- Shell mode = Windows started the client as the account's `Shell`, or the client was started with `--shell` (testing only: the real explorer is never killed then).
-- While the PC is open (no lock screen: free, session, manual unlock) a non-topmost fullscreen window on the primary monitor shows the Windows wallpaper and one icon per program players may start. Games, the timer and the lock screen cover it.
-- Which icons: shortcuts found on the Public/user Desktop and in the Start Menus. Until staff save once, the desktop shortcuts are shown. The choice is per PC, in `%ProgramData%\ClubControl\launcher-icons.json`.
-- Switching: the admin panel has one "Turn launcher on / off" button (`Setting.LauncherMode`, off by default, sent to clients in `ApplySettings` as `ClientSettingsDto.LauncherMode`; null = not told = do nothing). A client whose HKCU `Shell` value differs from it fixes the value and restarts the PC, only while it is Locked with no unlock prompt open (never in a session or at the limit), and never repeats the same switch within 10 minutes (`ShellSwitchPlan`, `shell-switch.txt`).
-- After the staff unlock (Repair state) the launcher also shows "Manage icons" (tick which icons players see, add a program with a file picker) and "Open desktop" (starts explorer.exe; ended again at the next lock or session).
-- Icons start on a double click. In launcher mode Ctrl+Shift+F12 also works while the PC is free or in a session: after the staff password the same two buttons appear on the launcher, raised above the game, without a Repair state and without any report to the server. Pressing the hotkey again, the end of the session or a new session turns admin mode off.
 
 **Commands from server:** Lock, Unlock, StartSession, UpdateSession, EndSession, Shutdown, Restart, ApplySettings.
 

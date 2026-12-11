@@ -885,20 +885,4 @@
   <data name="AdminPasswordChangedNotice" xml:space="preserve">
     <value>Пароль администратора изменён.</value>
   </data>
-  <data name="ToolbarLauncherOn" xml:space="preserve">
-    <value>Включить лаунчер</value>
-  </data>
-  <data name="ToolbarLauncherOff" xml:space="preserve">
-    <value>Выключить лаунчер</value>
-  </data>
-  <data name="LauncherConfirmOn" xml:space="preserve">
-    <value>Включить лаунчер?
-
-Каждый заблокированный свободный ПК сейчас перезагрузится и запустится с лаунчером вместо рабочего стола Windows. ПК с сеансом перезагрузится после его окончания. Выключенные ПК и ПК без связи переключатся при следующем подключении.</value>
-  </data>
-  <data name="LauncherConfirmOff" xml:space="preserve">
-    <value>Выключить лаунчер?
-
-Каждый заблокированный свободный ПК сейчас перезагрузится и запустится с обычным рабочим столом Windows. ПК с сеансом перезагрузится после его окончания. Выключенные ПК и ПК без связи переключатся при следующем подключении.</value>
-  </data>
 </root>

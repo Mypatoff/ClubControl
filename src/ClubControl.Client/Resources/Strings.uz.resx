@@ -49,37 +49,4 @@
   <data name="WarningCostApproaching" xml:space="preserve">
     <value>Narx maksimal chegaraga yaqinlashmoqda.</value>
   </data>
-  <data name="LauncherEmpty" xml:space="preserve">
-    <value>Hozircha dasturlar yo'q. Administratorga murojaat qiling.</value>
-  </data>
-  <data name="LauncherManageIcons" xml:space="preserve">
-    <value>Ikonkalarni sozlash</value>
-  </data>
-  <data name="LauncherOpenDesktop" xml:space="preserve">
-    <value>Ish stolini ochish</value>
-  </data>
-  <data name="LauncherStartFailed" xml:space="preserve">
-    <value>«{0}» ishga tushmadi.</value>
-  </data>
-  <data name="LauncherManageTitle" xml:space="preserve">
-    <value>O'yinchilar qaysi ikonkalarni ko'radi</value>
-  </data>
-  <data name="LauncherManageHint" xml:space="preserve">
-    <value>O'yinchilar ishga tushira oladigan dasturlarni belgilang. Yashirish uchun belgini oling.</value>
-  </data>
-  <data name="LauncherAddProgram" xml:space="preserve">
-    <value>Dastur qo'shish...</value>
-  </data>
-  <data name="LauncherSave" xml:space="preserve">
-    <value>Saqlash</value>
-  </data>
-  <data name="LauncherSaveFailed" xml:space="preserve">
-    <value>Ro'yxat saqlanmadi. Tafsilotlar client-log.txt faylida.</value>
-  </data>
-  <data name="LauncherPickFilter" xml:space="preserve">
-    <value>Dasturlar va yorliqlar (*.exe;*.lnk;*.url)|*.exe;*.lnk;*.url</value>
-  </data>
-  <data name="LauncherPickTitle" xml:space="preserve">
-    <value>Dastur qo'shish</value>
-  </data>
 </root>

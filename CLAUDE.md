@@ -16,11 +16,7 @@ C# .NET 8. WPF for Server (admin panel + hosted ASP.NET Core/SignalR) and Client
 - Work only on the current phase. Do not start the next phase.
 - Keep code simple and readable; the owner is learning.
 - Billing and session logic lives on the server and must have tests.
-- Never disable the firewall or change Windows policies. Exception (owner-approved): the optional "client as
-  Windows shell" (launcher) feature may set the `Shell` registry value, but only in the HKCU of the player
-  account the client runs as, only when the admin presses the "Turn launcher on" button (off by default), and
-  it must always be reversible with the same button ("Turn launcher off"). The owner's goal is still to leave
-  Windows alone otherwise: no machine-wide shell change, no policies, nothing the admin account depends on.
+- Never disable the firewall or change Windows policies/registry shell.
 - If the same error happens twice, stop and explain instead of retrying.
 - At the end of a phase: build, run tests, give a short summary (max 10 lines) and how to test manually.
 - EF model changes (new/changed columns, relationships) must ship with their migration in the same
@@ -292,22 +288,17 @@ C# .NET 8. WPF for Server (admin panel + hosted ASP.NET Core/SignalR) and Client
       `/PcName` keeps it; the startup task is created and uninstall removes it. NOT checked: the interactive wizard page, the card in a
       running admin panel, a client and server talking to each other, and `/DIR=` (it was not honoured for the client in one run that
       also had a test-script quoting bug - unclear whether that is old behaviour).
-- [x] Post-phase-6 feature: **launcher / client as Windows shell** (SPEC section 4, README "Launcher mode"). Client: `LauncherWindow` (Windows
-      wallpaper background via `WallpaperLoader`, one icon per program, never topmost) shown only when `App.IsShellMode` (the account's `Shell`
-      registry value is this exe, or the `--shell` start argument for testing - with only `--shell` the real explorer is never killed). The
-      Repair (staff unlock) state adds "Manage icons" (`LauncherManageWindow`) and "Open desktop". Icon list = Desktop + Start Menu shortcut
-      scan (`LauncherScanner`), per-PC choice in `%ProgramData%\ClubControl\launcher-icons.json` (`LauncherStore`). `TimerWindow` ignores
-      fullscreen windows of its own process (else the launcher would hide the timer). Server: toolbar button "Turn launcher on/off"
-      (`MainWindow.OnLauncherToggle` -> `SessionService.SetLauncherModeAsync`: save, event-log line, `BroadcastSettingsAsync`), `Setting.LauncherMode`
-      + migration `AddLauncherMode` (generated with dotnet-ef from a scratch copy of `Server/Data` on Linux, verified old-to-new and "no model
-      drift"), `ClientSettingsDto.LauncherMode` is `bool?` on purpose (null = not told = never switch). Client `ShellSwitcher` writes/deletes
-      the HKCU `Shell` value and restarts, only when Locked and idle, read back before restarting, 10-minute loop guard (`ShellSwitchPlan`,
-      `shell-switch.txt`); called after every command and every 30 s. Pure logic in Shared with tests (`LauncherEntries`, `LauncherConfig`,
-      `ShellMode`, `ShellSwitchPlan`; 293 pass on Linux). NOT compiled or run: all Client code/XAML, `MainWindow` changes, resx, and
-      `ClubControl.Server.Tests` additions (`ClientSettingsCommandTests`, `DatabaseUpgradeTests`) - Windows only. Open points to check on a spare PC:
-      per-user `HKCU Winlogon Shell` honoured on Windows 11, `.lnk` icon extraction and the file picker without explorer, whether the shell
-      instance exiting on the single-instance mutex logs the user off, explorer not restarting by itself after "Open desktop" is closed.
-      Known gap: uninstalling the client while launcher mode is ON leaves the account without a shell (turn it off first; no uninstall hook yet).
+- [x] Post-phase-6 change: the launcher / "client as Windows shell" feature is removed again (it caused too many bugs). Reverted:
+      `LauncherWindow`, `LauncherManageWindow`, `ShellSwitcher`, the toolbar "Turn launcher on/off" button, `SetLauncherModeAsync`,
+      `ClientSettingsDto.LauncherMode`, the `Shell`-registry rule exception (rule is back to "never change Windows policies/registry
+      shell") and the README/SPEC sections. `Setting.LauncherMode` and migration `AddLauncherMode` STAY on purpose (the column is
+      unused, like `OfflineUnlockWaitSeconds`): databases already ran that migration, and removing it would need a new one.
+      One thing remains for PCs that had the launcher ON: `LegacyShellCleanup` (client, runs once per start) deletes the account's
+      `Shell` value if it still points to the client exe and starts explorer.exe if none is running, so such a PC gets its normal
+      desktop back after "Update client" (the update restarts the client). Pure matching rule in Shared (`LegacyShell`, tested).
+      Old client builds that still have the launcher stay as they are (the new server no longer sends them any switch) - update
+      them. Leftover files `launcher-icons.json` / `shell-switch.txt` in ProgramData are harmless. Not compiled here (WPF): build
+      on Windows; try one PC that has launcher mode on.
 - [x] Post-phase-6 fix: "Update client" raced the scheduled task that relaunches the client every minute. In the gap between the
       old client exiting and the new files being copied, the task could start the OLD build, which locked its files (robocopy
       had no retry limit, so the script could hang), exited the new build on the single-instance mutex and still wrote the

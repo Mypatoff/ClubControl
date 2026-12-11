@@ -42,19 +42,12 @@ public partial class TimerWindow : Window
     [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr hwnd, int flags);
     [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hwnd, StringBuilder text, int max);
-    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
 
     /// <summary>True when the window in front covers a whole monitor (a game, a video) and is not the desktop itself.</summary>
     private static bool IsFullScreenProgramInFront()
     {
         var hwnd = GetForegroundWindow();
         if (hwnd == IntPtr.Zero || !GetWindowRect(hwnd, out var window))
-            return false;
-
-        // Our own fullscreen windows (the launcher, the lock screen) are not "a game in front" - hiding the timer for them would
-        // leave the player with no timer on the launcher.
-        GetWindowThreadProcessId(hwnd, out var processId);
-        if (processId == (uint)Environment.ProcessId)
             return false;
 
         var className = new StringBuilder(64);
